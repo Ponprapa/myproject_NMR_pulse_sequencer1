@@ -165,7 +165,7 @@ def check_cpmg(trace, n, pw, dly):
     # cfg_err may still show the result of a previous rejected start
     # until this start is accepted; it must be 0 for the whole run.
     assert not any(d["err"] for d in trace if d["busy"]), \
-        "cfg_err must be 0 while the sequence is running"#assert not any(d["err"] for d in trace)
+        "cfg_err must be 0 while the sequence is running"
     assert G >= READOUT_CYCLES + 2 * MIN_GAP_CYCLES
 
 
@@ -323,3 +323,37 @@ async def test_07_restart_and_busy_protection(dut):
     trace = await capture(dut, 3 * expected_cycles(1, 5, 40), stop_when_idle=False)
     dut.uio_in.value = 0
     assert len(runs(trace, "rf")) == 2, "held start must not re-trigger"
+# 13. configuration written immediately before start
+#     The start check must use the SAME values the run will use, even
+#     when the last configuration write lands one cycle before start.
+@cocotb.test()
+async def test_08_config_written_just_before_start(dut):
+    await start_clock(dut)
+    for bit, data, label in ((UIO_LOAD_DLO, 10, "dly=10 (G=30 < 52)"),
+                             (UIO_LOAD_WIDTH, 0, "pw=0")):
+        for gap in (0, 1, 2):
+            await reset_dut(dut)                 # defaults n=1, pw=10, dly=100 are valid
+            dut.ui_in.value = data
+            dut.uio_in.value = 1 << bit          # write the INVALID value ...
+            await ClockCycles(dut.clk, 1)
+            dut.uio_in.value = 0
+            if gap:
+                await ClockCycles(dut.clk, gap)
+            await pulse_start(dut)               # ... then start `gap` cycles later
+            dut.ui_in.value = 0
+            trace = await capture(dut, 60, stop_when_idle=False)
+            assert not any(d["rf"] or d["tr"] or d["busy"] for d in trace), \
+                f"{label}, start {gap} cycles after strobe: invalid config must not run"
+            assert trace[-1]["err"] == 1, \
+                f"{label}, start {gap} cycles after strobe: cfg_err must be 1"
+
+    # a VALID value written just before start must be the value that is used
+    await reset_dut(dut)
+    dut.ui_in.value = 7
+    dut.uio_in.value = 1 << UIO_LOAD_WIDTH
+    await ClockCycles(dut.clk, 1)
+    dut.uio_in.value = 0
+    await pulse_start(dut)
+    dut.ui_in.value = 0
+    trace = await capture(dut, expected_cycles(1, 7, 100) + 50)
+    check_cpmg(trace, 1, 7, 100)
