@@ -339,16 +339,18 @@ async def e5_start_control(dut):                        # ชื่อ test E5
     #     and start length 1, 2, 10, 300 cycles (held)
     #     (ความหน่วงจาก start ขึ้นถึงพัลส์ RF แรก และผลของความยาวการกด start)
     for hold in [1, 2, 10, 300]:                        # กด start ค้าง 1, 2, 10, 300 cycle (300 ยาวกว่าลำดับทั้งชุด)
-        dut.uio_in.value = 1 << UIO_START               # ยก start
+            for hold in [1, 2, 10, 300]:                        # กด start ค้าง 1, 2, 10, 300 cycle (300 ยาวกว่าลำดับทั้งชุด)
+        await FallingEdge(dut.clk)                      # เปลี่ยนขาเข้าที่ขอบขาลงเสมอ ห่างจากขอบขาขึ้นครึ่ง cycle
+        dut.uio_in.value = 1 << UIO_START               # ยก start: ขอบขาขึ้นถัดไป (ขอบที่ 1) จะเห็น start = 1
         tr, first_rf = [], None                         # first_rf = None คือยังไม่เจอพัลส์ RF
         for i in range(expected_cycles(2, 5, 40) + 400):   # จับนานกว่าลำดับ 400 cycle เผื่อกรณีกดค้าง 300
-            if i == hold:                               # ครบ hold cycle แล้ว
-                dut.uio_in.value = 0                    # ปล่อย start
-            await FallingEdge(dut.clk)                  # รอขอบขาลง (อ่านค่ากลาง cycle)
+            await FallingEdge(dut.clk)                  # รอขอบขาลง ณ จุดนี้ผ่านขอบขาขึ้นมาแล้ว i + 1 ขอบ
+            if i + 1 == hold:                           # start ถูกขอบขาขึ้นเห็นครบ hold ขอบพอดี
+                dut.uio_in.value = 0                    # ปล่อย start (จึงกว้าง hold cycle เต็ม ไม่ใช่ครึ่ง cycle)
             d = sample(dut)                             # อ่านขาออก
             tr.append(d)                                # เก็บลง trace
             if d["rf"] and first_rf is None:            # เห็น rf_gate = 1 ครั้งแรก
-                first_rf = i                            # บันทึก cycle นั้น = latency (รวม synchronizer 2 ชั้น + edge-detect + FSM)
+                first_rf = i + 1                        # latency = จำนวนขอบขาขึ้นนับจากขอบแรกที่เห็น start จนถึงขอบที่ rf_gate ขึ้น (นับทั้งสองขอบ)
         dut.uio_in.value = 0                            # ปล่อย start (กันกรณีที่ยังค้าง)
         check_safety(tr)                                # ตรวจความปลอดภัย
         rows.append({"experiment": f"start held {hold} cycles",   # ชื่อการทดลองย่อย
