@@ -339,7 +339,6 @@ async def e5_start_control(dut):                        # ชื่อ test E5
     #     and start length 1, 2, 10, 300 cycles (held)
     #     (ความหน่วงจาก start ขึ้นถึงพัลส์ RF แรก และผลของความยาวการกด start)
     for hold in [1, 2, 10, 300]:                        # กด start ค้าง 1, 2, 10, 300 cycle (300 ยาวกว่าลำดับทั้งชุด)
-            for hold in [1, 2, 10, 300]:                        # กด start ค้าง 1, 2, 10, 300 cycle (300 ยาวกว่าลำดับทั้งชุด)
         await FallingEdge(dut.clk)                      # เปลี่ยนขาเข้าที่ขอบขาลงเสมอ ห่างจากขอบขาขึ้นครึ่ง cycle
         dut.uio_in.value = 1 << UIO_START               # ยก start: ขอบขาขึ้นถัดไป (ขอบที่ 1) จะเห็น start = 1
         tr, first_rf = [], None                         # first_rf = None คือยังไม่เจอพัลส์ RF
