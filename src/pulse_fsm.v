@@ -90,16 +90,19 @@ module pulse_fsm #(
 
     // Echo-gap arithmetic: G = 2*dly + pw (max 131325 < 2^18)
     wire [17:0] gap_total = {1'b0, sh_dly, 1'b0} + {10'd0, sh_pw};
-    wire        gap_ok    = (gap_total >= GAP_MIN);
-    wire [17:0] gap_rem   = gap_total - R_CYC;          // used only if gap_ok
+    wire [17:0] gap_rem   = gap_total - R_CYC;          // >= 2 whenever a run was accepted
     wire [17:0] pre_cyc   = {1'b0, gap_rem[17:1]};      // floor(rem/2)
     wire [17:0] post_cyc  = gap_rem - pre_cyc;          // ceil(rem/2)
 
-    wire cfg_valid = (sh_n   != 4'd0)  &&
-                     (sh_pw  != 8'd0)  &&
-                     (sh_dly != 16'd0) &&
-                     gap_ok;
-
+    // Validate the LIVE configuration: these are exactly the values the
+    // shadow registers capture on the clock edge that leaves IDLE.
+    // (sh_* lag the live registers by one cycle, so checking sh_* lets a
+    //  write that lands one cycle before start slip through unchecked.)
+    wire [17:0] gap_live  = {1'b0, delay_time, 1'b0} + {10'd0, pulse_width};
+    wire cfg_valid = (echo_count  != 4'd0)  &&
+                     (pulse_width != 8'd0)  &&
+                     (delay_time  != 16'd0) &&
+                     (gap_live >= GAP_MIN);
     // Start edge detection
     reg start_d;
     always @(posedge clk or negedge rst_n) begin
