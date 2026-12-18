@@ -32,7 +32,7 @@ module config_regs (
     input  wire       load_delay_lo, // strobe: latch data_in[7:0] -> delay_time[7:0]
     input  wire       load_delay_hi, // strobe: latch data_in[7:0] -> delay_time[15:8]
 
-    output reg  [3:0]  echo_count,
+    output reg  [3:0]  echo_count, 
     output reg  [7:0]  pulse_width,
     output reg  [15:0] delay_time
 );
